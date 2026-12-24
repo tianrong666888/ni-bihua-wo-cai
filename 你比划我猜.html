@@ -1,0 +1,1234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'">
+<title>你比划我猜 · 课堂竞猜</title>
+<style>
+  :root{
+    --paper:#F2F7FF;
+    --card:#FFFFFF;
+    --ink:#0F2A5C;
+    --ink-hi:#1D4ED8;
+    --muted:#5B7396;
+    --line:#C9DCF5;
+    --mark:#FFC93D;
+    --mark-soft:#FFF3C9;
+    --good:#12B76A;
+    --good-soft:#DCF7E8;
+    --bad:#F04438;
+    --bad-soft:#FDE8E6;
+    --pink:#38BDF8;
+    --purple:#2563EB;
+    --sky:#0EA5E9;
+    --orange:#FF9F45;
+    --shadow:0 10px 26px rgba(15,42,92,.14);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif;
+    background:linear-gradient(150deg,#D8E9FF 0%,#EEF6FF 46%,#DCF4FF 100%);
+    color:var(--ink);
+    min-height:100dvh;
+    display:flex;
+    flex-direction:column;
+    -webkit-font-smoothing:antialiased;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background:
+      radial-gradient(circle at 8% 12%, rgba(37,99,235,.14) 0 150px, transparent 151px),
+      radial-gradient(circle at 92% 8%, rgba(14,165,233,.16) 0 130px, transparent 131px),
+      radial-gradient(circle at 86% 88%, rgba(255,159,69,.13) 0 160px, transparent 161px),
+      radial-gradient(circle at 6% 84%, rgba(6,182,212,.14) 0 140px, transparent 141px);
+  }
+  .bg-mascots{position:fixed;inset:0;pointer-events:none;z-index:0;font-size:clamp(30px,4vw,52px);opacity:.4}
+  .bg-mascots span{position:absolute;animation:floaty 5.4s ease-in-out infinite}
+  .bg-mascots span:nth-child(1){left:5%;top:14%;animation-delay:0s}
+  .bg-mascots span:nth-child(2){left:87%;top:20%;animation-delay:.9s}
+  .bg-mascots span:nth-child(3){left:11%;top:76%;animation-delay:1.7s}
+  .bg-mascots span:nth-child(4){left:79%;top:72%;animation-delay:2.5s}
+  .bg-mascots span:nth-child(5){left:45%;top:6%;animation-delay:3.3s;font-size:.75em}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+  .app{position:relative;z-index:1;width:min(1180px,100%);margin:0 auto;padding:20px 24px 28px;display:flex;flex-direction:column;gap:18px;flex:1}
+
+  /* 顶栏 */
+  header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .brand{display:flex;align-items:baseline;gap:14px}
+  .brand h1{font-size:clamp(24px,3vw,34px);font-weight:900;letter-spacing:.04em;line-height:1.1}
+  .brand h1 span{background:linear-gradient(transparent 62%,var(--mark) 62%);padding:0 4px}
+  .brand .sub{color:var(--muted);font-size:13px;font-weight:600}
+  .toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .tool{
+    padding:9px 14px;border:2px solid var(--line);border-radius:12px;background:var(--card);
+    font-size:14px;font-weight:700;transition:transform .15s cubic-bezier(.2,1.6,.4,1),background .15s,border-color .15s
+  }
+  .tool:hover{transform:translateY(-2px) scale(1.05);background:#EAF4FF;border-color:var(--sky)}
+  .tool[aria-pressed="true"]{background:linear-gradient(135deg,var(--purple),var(--pink));color:#fff;border-color:transparent}
+
+  /* 公共区块 */
+  .stage{display:none;flex:1;flex-direction:column;gap:18px}
+  .stage.active{display:flex}
+  .stage.active>*{animation:rise .5s cubic-bezier(.2,1.35,.45,1) both}
+  .stage.active>*:nth-child(2){animation-delay:.08s}
+  .stage.active>*:nth-child(3){animation-delay:.16s}
+  .stage.active>*:nth-child(4){animation-delay:.24s}
+  .stage.active>*:nth-child(5){animation-delay:.32s}
+  .panel{background:var(--card);border:2px solid var(--line);border-radius:20px;box-shadow:var(--shadow)}
+  .step-line{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:800;color:var(--muted)}
+  .step-line .dot{width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,var(--purple),var(--pink));color:#fff;display:grid;place-items:center;font-size:12px;box-shadow:0 4px 10px rgba(37,99,235,.35);animation:bounceY 2.2s ease-in-out infinite}
+  .btn-primary{
+    background:linear-gradient(135deg,var(--purple),var(--pink));color:#fff;border-radius:16px;padding:16px 28px;font-size:18px;font-weight:900;
+    letter-spacing:.03em;box-shadow:0 8px 18px rgba(37,99,235,.32);
+    transition:transform .15s cubic-bezier(.2,1.6,.4,1),box-shadow .15s,filter .15s
+  }
+  .btn-primary:hover{transform:translateY(-2px) scale(1.03);filter:saturate(1.15);box-shadow:0 12px 24px rgba(37,99,235,.4)}
+  .btn-primary:active{transform:scale(.96)}
+  .btn-primary:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  .btn-good{background:linear-gradient(135deg,#16C97E,#12B76A);color:#fff;box-shadow:0 8px 18px rgba(31,191,117,.32)}
+  .btn-good:hover{background:linear-gradient(135deg,#2BD689,#12B76A)}
+  .btn-ghost{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:16px 22px;font-size:16px;font-weight:800;transition:transform .15s cubic-bezier(.2,1.6,.4,1),border-color .15s,background .15s}
+  .btn-ghost:hover{transform:translateY(-2px) scale(1.02);border-color:var(--sky);background:#F0F8FF}
+  .btn-ghost:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  .rules{display:flex;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--muted);font-weight:700}
+  .rules span{background:#FFF;padding:6px 12px;border-radius:999px;border:2px dashed var(--pink);color:var(--ink-hi)}
+
+  /* 抽人阶段 */
+  .used-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;font-weight:800;color:var(--muted)}
+  .used-pill{padding:5px 11px;border-radius:999px;border:2px solid var(--line);background:var(--card);font-size:12px;font-weight:800;color:var(--muted);transition:transform .2s,background .2s}
+  .used-pill:hover{transform:scale(1.08)}
+  .used-pill.done{background:var(--good-soft);border-color:var(--good);color:var(--good)}
+  .used-pill.now{background:linear-gradient(135deg,var(--mark),var(--orange));border-color:var(--orange);color:var(--ink);animation:bounceY 1.4s ease-in-out infinite}
+  .draw-wrap{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+  .draw-card{padding:22px;display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center}
+  .draw-card .label{font-size:15px;font-weight:800;color:var(--muted)}
+  .draw-card .role{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:900;padding:4px 10px;border-radius:20px}
+  .role.actor{background:linear-gradient(135deg,var(--purple),var(--pink));color:#fff}
+  .role.guesser{background:linear-gradient(135deg,var(--mark),var(--orange));color:var(--ink)}
+  .ticket{
+    width:100%;min-height:170px;border:2.5px dashed var(--ink-hi);border-radius:16px;background:#FFF8E1;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;position:relative;overflow:hidden;
+    transition:transform .2s,box-shadow .2s
+  }
+  .ticket:hover{transform:rotate(-1deg) scale(1.02);box-shadow:0 12px 22px rgba(15,42,92,.15)}
+  .ticket::before,.ticket::after{
+    content:"";position:absolute;top:50%;width:22px;height:22px;border-radius:50%;background:var(--paper);
+    border:2px dashed var(--ink);transform:translateY(-50%)
+  }
+  .ticket::before{left:-13px}.ticket::after{right:-13px}
+  .ticket .prefix{font-size:15px;font-weight:800;color:var(--muted);letter-spacing:.1em}
+  .ticket .num{font-size:clamp(72px,10vw,120px);font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+  .ticket .unit{font-size:14px;font-weight:700;color:var(--muted)}
+  .ticket.rolling .num{color:#C25E00}
+  .ticket.rolling{animation:wiggle .18s linear infinite}
+  .ticket.guesser-ticket{background:#E8F7FF;border-color:var(--sky)}
+  .ticket .mascot{position:absolute;right:10px;bottom:6px;font-size:34px;animation:floaty 3.5s ease-in-out infinite}
+  .card-actions{display:flex;gap:8px;width:100%}
+  .card-actions button{flex:1;padding:12px 10px;font-size:14px}
+  .draw-cta{
+    display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;
+    padding:22px 26px;background:linear-gradient(120deg,var(--purple),var(--pink) 60%,var(--orange));color:#fff;border-radius:20px;
+    box-shadow:0 12px 26px rgba(37,99,235,.35)
+  }
+  .draw-cta .who{font-size:clamp(20px,2.6vw,30px);font-weight:900;letter-spacing:.02em}
+  .draw-cta .who em{font-style:normal;color:var(--mark)}
+  .draw-cta .mascot-big{font-size:clamp(46px,6vw,72px);line-height:1;animation:floaty 3.2s ease-in-out infinite;filter:drop-shadow(0 6px 10px rgba(0,0,0,.2))}
+  .draw-cta .hint{font-size:13px;color:#C8D2E3;margin-top:6px;font-weight:600}
+  .draw-cta .mini{display:flex;gap:8px;flex-wrap:wrap}
+  .draw-cta .mini button{padding:10px 14px;font-size:13px;border:1.5px solid rgba(255,255,255,.35);border-radius:10px;color:#fff}
+  .draw-cta .mini button:hover{background:rgba(255,255,255,.12)}
+
+  /* 竞猜阶段 */
+  .hud{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    padding:14px 20px;background:linear-gradient(120deg,#1E40AF,var(--sky));color:#fff;border-radius:18px;
+    box-shadow:0 10px 22px rgba(30,64,175,.3)
+  }
+  .hud .group{font-size:20px;font-weight:900}
+  .hud .group em{font-style:normal;color:var(--mark)}
+  .hud .pair{font-size:13px;color:#CFE8FF;font-weight:700;margin-top:4px}
+  .hud .chips{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .chip{background:rgba(255,255,255,.16);padding:7px 13px;border-radius:999px;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}
+  .chip.score{background:linear-gradient(135deg,var(--mark),var(--orange));color:var(--ink)}
+  .chip .mascot-mini{font-size:18px;animation:bounceY 1.6s ease-in-out infinite;display:inline-block;margin-right:4px}
+  .play-grid{display:grid;grid-template-columns:1.55fr 1fr;gap:18px;flex:1}
+  .word-card{
+    padding:24px 28px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:18px;
+    text-align:center;position:relative;min-height:340px
+  }
+  .word-card .round-tag{
+    align-self:flex-start;font-size:13px;font-weight:900;color:var(--ink-hi);
+    background:#EAF4FF;padding:6px 12px;border-radius:999px;letter-spacing:.06em;border:2px solid var(--sky)
+  }
+  .word-box{
+    position:relative;width:100%;flex:1;display:grid;place-items:center;padding:18px 10px;border-radius:14px;
+    background:transparent;transition:opacity .2s
+  }
+  .word{
+    font-size:clamp(44px,7.2vw,104px);font-weight:900;line-height:1.18;letter-spacing:.06em;
+    word-break:break-all;max-width:100%;padding:0 14px;border-radius:6px;
+    background:linear-gradient(transparent 66%,var(--mark) 66%);animation:wordIn .5s cubic-bezier(.2,1.4,.4,1) both
+  }
+  .word.long{font-size:clamp(34px,5.2vw,74px)}
+  .word-card.covered .word-box{background:#EAF4FF;border:2px dashed var(--sky);border-radius:14px}
+  .word-card.covered .word{opacity:0;animation:none}
+  .word-card.covered .word-box::after{
+    content:"词语已遮挡 · 点击下方「显示词语」";position:absolute;inset:0;display:grid;place-items:center;
+    font-size:16px;font-weight:800;color:var(--muted)
+  }
+  .feedback{
+    position:absolute;inset:0;border-radius:18px;display:none;place-items:center;
+    font-size:clamp(30px,5vw,64px);font-weight:900;letter-spacing:.04em;z-index:3
+  }
+  .feedback.show{display:grid;animation:fbPop .45s cubic-bezier(.2,1.5,.4,1) both}
+  .feedback.ok{background:linear-gradient(135deg,#2BD98A,#12B76A);color:#fff}
+  .feedback.fail{background:linear-gradient(135deg,#FF6B8A,#F04438);color:#fff}
+  .timer-card{padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+  .timer-title{font-size:14px;font-weight:900;color:var(--muted);letter-spacing:.08em}
+  .clock{position:relative;width:min(260px,62vw);aspect-ratio:1;display:grid;place-items:center}
+  .clock svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+  .clock circle{fill:none;stroke-width:14}
+  .clock .track{stroke:#DBEAFE}
+  .clock .bar{stroke:var(--purple);stroke-linecap:round;transition:stroke .2s}
+  .clock .sec{font-size:clamp(68px,10vw,110px);font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+  .clock .unit{font-size:14px;font-weight:800;color:var(--muted);margin-top:4px}
+  .clock-wrap{display:flex;flex-direction:column;align-items:center}
+  .timer-card.urgent .bar{stroke:var(--bad)}
+  .timer-card.urgent .sec{color:var(--bad);animation:pulse .6s infinite alternate}
+  @keyframes pulse{from{transform:scale(1)}to{transform:scale(1.06)}}
+  @keyframes floaty{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-16px) rotate(6deg)}}
+  @keyframes rise{from{opacity:0;transform:translateY(26px) scale(.97)}to{opacity:1;transform:none}}
+  @keyframes pop{0%{transform:scale(.4);opacity:0}65%{transform:scale(1.14);opacity:1}100%{transform:scale(1)}}
+  @keyframes bounceY{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+  @keyframes wiggle{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+  @keyframes wordIn{0%{transform:scale(.55) rotate(-5deg);opacity:0}62%{transform:scale(1.09) rotate(2deg)}100%{transform:none;opacity:1}}
+  @keyframes fbPop{0%{transform:scale(.4);opacity:0}55%{transform:scale(1.14);opacity:1}100%{transform:scale(1)}}
+  @keyframes shakeX{0%,100%{transform:translateX(0)}25%{transform:translateX(-9px)}75%{transform:translateX(9px)}}
+  @keyframes confettiFall{to{transform:translateY(112vh) rotate(720deg)}}
+  .timer-note{font-size:13px;color:var(--muted);font-weight:700;text-align:center}
+  .controls{display:grid;grid-template-columns:1.8fr 1fr;gap:12px}
+  .controls button{min-height:74px;font-size:18px}
+  .controls .skip{background:var(--bad-soft);color:var(--bad);border:1.5px solid #F4C7C5}
+  .controls .skip:hover{background:#F9D9D7}
+
+  /* 轮次小结 / 结算 */
+  .center-stage{max-width:780px;width:100%;margin:0 auto;padding:32px;display:flex;flex-direction:column;gap:18px;align-items:center;text-align:center}
+  .big-score{font-size:clamp(60px,9vw,96px);font-weight:900;line-height:1;color:var(--good);font-variant-numeric:tabular-nums}
+  .big-score small{font-size:20px;color:var(--muted);font-weight:800;margin-left:6px}
+  .summary-title{font-size:clamp(22px,3vw,32px);font-weight:900}
+  .word-log{width:100%;display:flex;flex-direction:column;gap:8px;text-align:left;max-height:300px;overflow:auto}
+  .log-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;background:#F7FBFF;border:2px solid #D6E8FF;border-radius:12px;font-size:16px;font-weight:700;animation:rise .4s cubic-bezier(.2,1.35,.45,1) both}
+  .log-row .mark{font-size:14px;font-weight:900;padding:4px 10px;border-radius:7px;white-space:nowrap}
+  .log-row .mark.ok{background:var(--good-soft);color:var(--good)}
+  .log-row .mark.fail{background:var(--bad-soft);color:var(--bad)}
+  .log-row .rnd{font-size:12px;color:var(--muted);font-weight:800;margin-right:8px}
+  .board-title{font-size:15px;font-weight:900;color:var(--ink);background:var(--mark-soft);padding:8px 16px;border-radius:9px}
+  .board{width:100%;border-collapse:collapse;font-size:15px}
+  .board th,.board td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:center;font-weight:800}
+  .board th{color:var(--muted);font-size:13px}
+  .board tr.now{background:var(--mark-soft)}
+  .board td:first-child{text-align:left;padding-left:14px}
+  .btn-row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+
+  /* 弹层 */
+  .modal{position:fixed;inset:0;background:rgba(21,34,56,.55);display:none;place-items:center;padding:20px;z-index:20}
+  .modal.open{display:grid}
+  .modal-box{width:min(460px,100%);background:var(--card);border-radius:18px;padding:26px;box-shadow:0 24px 60px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:18px}
+  .modal-box.wide{width:min(560px,100%)}
+  .modal-box h2{font-size:22px;font-weight:900}
+  .field{display:flex;flex-direction:column;gap:8px}
+  .field label{font-size:14px;font-weight:800;color:var(--muted)}
+  .opts{display:flex;gap:8px;flex-wrap:wrap}
+  .opt{padding:9px 15px;border:2px solid var(--line);border-radius:12px;font-size:14px;font-weight:800;transition:transform .15s,border-color .15s,background .15s}
+  .opt:hover{transform:translateY(-2px) scale(1.05);border-color:var(--pink)}
+  .opt.on{background:linear-gradient(135deg,var(--purple),var(--pink));color:#fff;border-color:transparent;box-shadow:0 6px 14px rgba(37,99,235,.3)}
+  .field .tip{font-size:12px;color:var(--muted);line-height:1.5}
+  .switch-row{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;font-weight:800}
+  .words-editor{width:100%;min-height:240px;padding:12px 14px;border:1.5px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;font-weight:700;line-height:1.9;color:var(--ink);resize:vertical}
+  .confetti{position:fixed;top:-44px;z-index:60;pointer-events:none;animation:confettiFall 2.8s linear forwards;font-size:26px;user-select:none}
+  .result-mascots{font-size:clamp(30px,4.5vw,48px);letter-spacing:.18em;line-height:1}
+  .result-mascots span{display:inline-block;animation:floaty 3.4s ease-in-out infinite}
+  .result-mascots span:nth-child(even){animation-delay:.5s}
+  .result-mascots span:nth-child(3n){animation-delay:1s}
+  footer{font-size:12px;color:var(--muted);font-weight:700;text-align:center;padding-bottom:2px}
+  @media (max-width:860px){
+    .draw-wrap{grid-template-columns:1fr}
+    .ticket{min-height:130px}
+    .ticket .num{font-size:clamp(64px,14vw,100px)}
+    .play-grid{grid-template-columns:1fr}
+    .word-card{min-height:240px}
+    .controls{grid-template-columns:1.6fr 1fr}
+    .center-stage{padding:22px 18px}
+  }
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="bg-mascots" aria-hidden="true"><span>🐱</span><span>🐶</span><span>🐼</span><span>🦊</span><span>🐸</span></div>
+<div class="app">
+  <header>
+    <div class="brand">
+      <h1>你<span>比划</span>我猜</h1>
+      <div class="sub">7 组 · 每组 5 人 · 每组抽 2 人 · 7 轮不重样</div>
+    </div>
+    <div class="toolbar">
+      <button class="tool" id="btn-sound" aria-pressed="true" title="开关音效">音效：开</button>
+      <button class="tool" id="btn-bgm" aria-pressed="true" title="开关动次打次背景鼓点">音乐：开</button>
+      <button class="tool" id="btn-board" title="查看各组总得分">成绩榜</button>
+      <button class="tool" id="btn-reset" title="清零所有组的累计成绩">重置成绩</button>
+      <button class="tool" id="btn-settings" title="倒计时与词库设置">设置</button>
+    </div>
+  </header>
+
+  <!-- 阶段 1：每轮抽取组与 2 名选手 -->
+  <section class="stage active" id="stage-draw">
+    <div class="step-line"><span class="dot">1</span><span id="draw-step">第 1 / 7 轮 · 抽取本轮出场小组与 2 名选手</span></div>
+    <div class="used-bar" id="used-bar">已出场组：<span id="used-groups"></span></div>
+    <div class="draw-wrap">
+      <div class="panel draw-card">
+        <div class="label">本轮出场组（从未出场组中抽）</div>
+        <div class="ticket" id="ticket-group">
+          <div class="prefix">第</div>
+          <div class="num" id="num-group">?</div>
+          <div class="unit">组</div>
+        </div>
+        <div class="card-actions">
+          <button class="btn-primary" id="draw-group">随机抽组</button>
+          <button class="btn-ghost" id="redraw-group" style="display:none">重抽</button>
+        </div>
+      </div>
+      <div class="panel draw-card">
+        <div class="label">选手 A <span class="role actor">比划</span></div>
+        <div class="ticket" id="ticket-actor">
+          <div class="prefix">第</div>
+          <div class="num" id="num-actor">?</div>
+          <div class="unit">排</div>
+        </div>
+        <div class="card-actions">
+          <button class="btn-primary" id="draw-actor" disabled>抽比划者</button>
+          <button class="btn-ghost" id="redraw-actor" style="display:none">重抽</button>
+        </div>
+      </div>
+      <div class="panel draw-card">
+        <div class="label">选手 B <span class="role guesser">猜词</span></div>
+        <div class="ticket guesser-ticket" id="ticket-guesser">
+          <div class="prefix">第</div>
+          <div class="num" id="num-guesser">?</div>
+          <div class="unit">排</div>
+        </div>
+        <div class="card-actions">
+          <button class="btn-primary" id="draw-guesser" disabled>抽猜词者</button>
+          <button class="btn-ghost" id="redraw-guesser" style="display:none">重抽</button>
+        </div>
+      </div>
+    </div>
+    <div class="draw-cta">
+      <div class="mascot-big" id="mascot-cta" aria-hidden="true">🎈</div>
+      <div>
+        <div class="who" id="draw-who">先抽组，再抽 2 名选手</div>
+        <div class="hint" id="draw-hint">7 轮恰好抽完 7 个组，组和选手都不会重复</div>
+      </div>
+      <div class="mini">
+        <button id="btn-draw-all">一键抽齐</button>
+        <button id="btn-swap" style="display:none">互换角色</button>
+      </div>
+      <button class="btn-primary btn-good" id="btn-start" disabled style="font-size:20px;padding:18px 34px">开始本轮竞猜</button>
+    </div>
+    <div class="rules">
+      <span>每词倒计时 <b id="rule-sec">60</b> 秒</span>
+      <span>裁判点「回答正确」加 2 分</span>
+      <span>超时自动进入下一词，不加分</span>
+      <span>每轮 <b id="rule-words">3</b> 个词 · 共 7 轮 · 词组不重样</span>
+    </div>
+  </section>
+
+  <!-- 阶段 2：竞猜 -->
+  <section class="stage" id="stage-play">
+    <div class="hud">
+      <div>
+        <div class="group" id="hud-group">第 <em>1</em> 组 · 比划 <em>1</em> 排 / 猜词 <em>2</em> 排</div>
+        <div class="pair" id="hud-pair">一人比划，一人猜</div>
+      </div>
+      <div class="chips">
+        <span class="chip" id="hud-mascot">🐱</span>
+        <span class="chip" id="hud-round">第 1 / 7 轮</span>
+        <span class="chip" id="hud-progress">第 1 / 3 词</span>
+        <span class="chip" id="hud-correct">答对 0 词</span>
+        <span class="chip score" id="hud-score">0 分</span>
+      </div>
+    </div>
+    <div class="play-grid">
+      <div class="panel word-card" id="word-card">
+        <div class="round-tag" id="round-tag">第 1 轮 · 第 1 词</div>
+        <div class="word-box"><div class="word" id="word-text">—</div></div>
+        <button class="btn-ghost" id="btn-cover" style="padding:8px 16px;font-size:13px">遮住词语</button>
+        <div class="feedback" id="feedback"></div>
+      </div>
+      <div class="panel timer-card" id="timer-card">
+        <div class="timer-title">本词倒计时</div>
+        <div class="clock-wrap">
+          <div class="clock">
+            <svg viewBox="0 0 200 200" aria-hidden="true">
+              <circle class="track" cx="100" cy="100" r="86"></circle>
+              <circle class="bar" id="clock-bar" cx="100" cy="100" r="86" stroke-dasharray="540.35" stroke-dashoffset="0"></circle>
+            </svg>
+            <div>
+              <div class="sec" id="clock-sec">60</div>
+            </div>
+          </div>
+          <div class="unit">秒</div>
+        </div>
+        <div class="timer-note" id="timer-note">倒计时内猜出由裁判点「回答正确」</div>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="btn-primary btn-good" id="btn-correct">回答正确 +2 分</button>
+      <button class="btn-ghost skip" id="btn-skip">跳过 / 不加分</button>
+    </div>
+  </section>
+
+  <!-- 阶段 3：轮次小结 -->
+  <section class="stage" id="stage-round">
+    <div class="panel center-stage">
+      <div class="step-line"><span class="dot">2</span>本轮结束</div>
+      <div class="summary-title" id="round-title">第 1 轮完成</div>
+      <div class="rules" id="round-meta"></div>
+      <div class="word-log" id="round-log"></div>
+      <div class="btn-row">
+        <button class="btn-primary" id="btn-next-round">重抽下一组与选手</button>
+        <button class="btn-ghost" id="btn-reroll">重抽本轮词组</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 阶段 4：最终统计 -->
+  <section class="stage" id="stage-result">
+    <div class="panel center-stage">
+      <div class="step-line"><span class="dot">3</span>7 轮结束 · 7 个组成绩</div>
+      <div class="summary-title" id="result-title">本场竞猜结束</div>
+      <div class="result-mascots" id="result-mascots" aria-hidden="true"></div>
+      <div class="big-score" id="result-score">0<small>分（本场总分）</small></div>
+      <div class="rules" id="result-meta"></div>
+      <div class="word-log" id="result-log"></div>
+      <div class="board-title" id="result-board-title">各组总得分（7 组）</div>
+      <table class="board" id="result-board"></table>
+      <div class="btn-row">
+        <button class="btn-primary btn-good" id="btn-again">再来一场（重新抽人）</button>
+        <button class="btn-ghost" id="btn-copy">复制成绩</button>
+        <button class="btn-ghost" id="btn-reset-board">清空累计成绩</button>
+      </div>
+    </div>
+  </section>
+
+  <footer>裁判快捷键：空格 = 回答正确 +2 分　·　Enter = 跳过不加分　·　C = 遮挡 / 显示词语</footer>
+</div>
+
+<!-- 设置 -->
+<div class="modal" id="modal-settings">
+  <div class="modal-box">
+    <h2>游戏设置</h2>
+    <div class="field">
+      <label>每词倒计时</label>
+      <div class="opts" id="opt-sec"></div>
+      <div class="tip">每秒都有滴答提示音，最后 10 秒节奏加快；可在右上角关闭音效。</div>
+    </div>
+    <div class="field">
+      <label>每轮词数</label>
+      <div class="opts" id="opt-words"></div>
+      <div class="tip" id="pool-tip"></div>
+    </div>
+    <div class="field">
+      <div class="switch-row">
+        <span>词库（可自行增删）</span>
+        <button class="btn-ghost" id="btn-edit-words" style="padding:8px 14px;font-size:13px">编辑词库</button>
+      </div>
+      <div class="tip">已内置 11 个原词 + 21 个校园常见词汇，共 <b id="pool-count">32</b> 个。</div>
+    </div>
+    <div class="field">
+      <div class="switch-row">
+        <span>累计成绩榜</span>
+        <button class="btn-ghost" id="btn-clear-modal" style="padding:8px 14px;font-size:13px">清空成绩</button>
+      </div>
+      <div class="tip">成绩保存在本机浏览器中，关闭页面后仍保留。</div>
+    </div>
+    <div class="btn-row"><button class="btn-primary" id="btn-close-settings">完成</button></div>
+  </div>
+</div>
+
+<!-- 词库编辑 -->
+<div class="modal" id="modal-words">
+  <div class="modal-box wide">
+    <h2>编辑词库</h2>
+    <div class="field">
+      <label>每行一个词，保存后按新词库随机出题</label>
+      <textarea class="words-editor" id="words-editor" spellcheck="false"></textarea>
+      <div class="tip" id="words-editor-tip"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn-primary" id="btn-save-words">保存词库</button>
+      <button class="btn-ghost" id="btn-default-words">恢复默认词库</button>
+      <button class="btn-ghost" id="btn-close-words">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- 成绩榜 -->
+<div class="modal" id="modal-board">
+  <div class="modal-box">
+    <h2>各组总得分</h2>
+    <table class="board" id="board-modal"></table>
+    <div class="btn-row"><button class="btn-primary" id="btn-close-board">关闭</button></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var DEFAULT_WORDS = [
+    "茄子","酸奶","赖特","因式分解","求根公式","小蓝本","无机盐","任意球","假摔","小测验","求求你认真一点",
+    "直升班","摸底考试","单元测","校服","食堂","天文观测台","游泳馆","体育馆","图书馆",
+    "皮划艇","飞盘","九章算术","信息学","管弦乐","击剑","羽毛球","篮球","强基计划","科创班","黑板报","值日"
+  ];
+  var WORDS = DEFAULT_WORDS.slice();
+  var TOTAL_ROUNDS = 7;
+  var GROUP_COUNT = 7;
+  var SEAT_COUNT = 5;
+  var CIRC = 2 * Math.PI * 86;
+  var settings = { seconds: 60, perRound: 3, sound: true, bgm: true, ver: 3 };
+  var totals = {1:0,2:0,3:0,4:0,5:0,6:0,7:0};
+  try {
+    // 每次打开页面，历史成绩自动清零，从零开始新一届竞猜
+    localStorage.removeItem("nbh_wc_totals");
+    var s = JSON.parse(localStorage.getItem("nbh_wc_settings") || "null");
+    if (s && typeof s === "object") {
+      if (s.ver === 3 && [15,30,45,60].indexOf(s.seconds) >= 0) settings.seconds = s.seconds;
+      if ([2,3,4].indexOf(s.perRound) >= 0) settings.perRound = s.perRound;
+      if (typeof s.sound === "boolean") settings.sound = s.sound;
+      if (typeof s.bgm === "boolean") settings.bgm = s.bgm;
+    }
+    var w = JSON.parse(localStorage.getItem("nbh_wc_words_v3") || "null");
+    if (w && w.ver === 3 && Array.isArray(w.words) && w.words.length >= 2) WORDS = w.words;
+  } catch(e){}
+
+  function saveState(){
+    try {
+      localStorage.setItem("nbh_wc_totals", JSON.stringify(totals));
+      localStorage.setItem("nbh_wc_settings", JSON.stringify(settings));
+      localStorage.setItem("nbh_wc_words_v3", JSON.stringify({ ver: 3, words: WORDS }));
+    } catch(e){}
+  }
+
+  function resetTotals(){
+    for (var k = 1; k <= GROUP_COUNT; k++) totals[k] = 0;
+    saveState();
+    renderBoardModal();
+    if (state && state.phase === "result") $("result-board").innerHTML = boardHTML(true);
+  }
+
+  var $ = function(id){ return document.getElementById(id); };
+  var audioCtx = null;
+  function tone(freq, dur, type, vol, slide){
+    if (!settings.sound) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type || "sine";
+      o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      if (slide) o.frequency.exponentialRampToValueAtTime(slide, audioCtx.currentTime + dur);
+      g.gain.setValueAtTime(vol || 0.08, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch(e){}
+  }
+  function sfxTick(){ tone(660, 0.04, "square", 0.035); }
+  function sfxOK(){ tone(660, 0.10, "sine", 0.09); setTimeout(function(){ tone(990, 0.16, "sine", 0.09); }, 90); }
+  function sfxFail(){ tone(240, 0.28, "sawtooth", 0.07, 130); }
+  function sfxCount(sec){
+    if (sec <= 3) tone(1175, 0.10, "triangle", 0.10);
+    else if (sec <= 10) tone(880, 0.08, "triangle", 0.085);
+    else tone(560, 0.04, "sine", 0.045);
+  }
+  function sfxDone(){ [523,659,784,1046].forEach(function(f,i){ setTimeout(function(){ tone(f,0.18,"triangle",0.09); }, i*110); }); }
+
+  // ---------- BGM：厚重鼓点（动次打次），Web Audio 实时合成，无音频文件 ----------
+  var bgm = { on: false, timerId: null, nextBeat: 0, step: 0, gain: null };
+  var BPM = 100;
+  var STEP_DUR = 60 / BPM / 2;   // 8 分音符步长
+  function bgmBus(){
+    if (!bgm.gain){
+      bgm.gain = audioCtx.createGain();
+      bgm.gain.gain.value = 0.85;
+      bgm.gain.connect(audioCtx.destination);
+    }
+    return bgm.gain;
+  }
+  function noise(when, dur, type, freq, q){
+    var len = Math.max(1, Math.ceil(audioCtx.sampleRate * dur));
+    var buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    var d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    var src = audioCtx.createBufferSource(); src.buffer = buf;
+    var f = audioCtx.createBiquadFilter(); f.type = type; f.frequency.value = freq;
+    if (q) f.Q.value = q;
+    src.connect(f);
+    return { src: src, node: f };
+  }
+  function kick(when, vol){
+    try {
+      var bus = bgmBus();
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(175, when);
+      o.frequency.exponentialRampToValueAtTime(42, when + 0.13);
+      g.gain.setValueAtTime(vol, when);
+      g.gain.exponentialRampToValueAtTime(0.001, when + 0.26);
+      o.connect(g); g.connect(bus);
+      o.start(when); o.stop(when + 0.28);
+      var o2 = audioCtx.createOscillator(), g2 = audioCtx.createGain();
+      o2.type = "triangle";
+      o2.frequency.setValueAtTime(110, when);
+      o2.frequency.exponentialRampToValueAtTime(52, when + 0.07);
+      g2.gain.setValueAtTime(vol * 0.42, when);
+      g2.gain.exponentialRampToValueAtTime(0.001, when + 0.09);
+      o2.connect(g2); g2.connect(bus);
+      o2.start(when); o2.stop(when + 0.11);
+      var n = noise(when, 0.025, "bandpass", 1800, 0.8);
+      var ng = audioCtx.createGain();
+      ng.gain.setValueAtTime(vol * 0.22, when);
+      ng.gain.exponentialRampToValueAtTime(0.001, when + 0.025);
+      n.node.connect(ng); ng.connect(bus);
+      n.src.start(when); n.src.stop(when + 0.03);
+    } catch(e){}
+  }
+  function hat(when, vol, dur, freq){
+    try {
+      var n = noise(when, dur, "bandpass", freq, 0.7);
+      var g = audioCtx.createGain();
+      g.gain.setValueAtTime(vol, when);
+      g.gain.exponentialRampToValueAtTime(0.001, when + dur);
+      n.node.connect(g); g.connect(bgmBus());
+      n.src.start(when); n.src.stop(when + dur);
+    } catch(e){}
+  }
+  function snare(when, vol){
+    try {
+      var bus = bgmBus();
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(195, when);
+      o.frequency.exponentialRampToValueAtTime(115, when + 0.08);
+      g.gain.setValueAtTime(vol * 0.7, when);
+      g.gain.exponentialRampToValueAtTime(0.001, when + 0.13);
+      o.connect(g); g.connect(bus);
+      o.start(when); o.stop(when + 0.15);
+      var n = noise(when, 0.14, "bandpass", 1900, 0.6);
+      var ng = audioCtx.createGain();
+      ng.gain.setValueAtTime(vol, when);
+      ng.gain.exponentialRampToValueAtTime(0.001, when + 0.14);
+      n.node.connect(ng); ng.connect(bus);
+      n.src.start(when); n.src.stop(when + 0.15);
+    } catch(e){}
+  }
+  function scheduleStep(step, when){
+    var b = step % 8;
+    if (b % 2 === 0) kick(when, 0.28);                                         // 动：沉厚底鼓
+    if (b === 1 || b === 3 || b === 5 || b === 7) hat(when, 0.075, 0.06, 5200); // 次：反拍踩镲
+    if (b === 4) snare(when, 0.13);                                            // 打：第 3 拍军鼓
+  }
+  function bgmLoop(){
+    try {
+      while (bgm.nextBeat < audioCtx.currentTime + 0.3){
+        scheduleStep(bgm.step, bgm.nextBeat);
+        bgm.step = (bgm.step + 1) % 8;
+        bgm.nextBeat += STEP_DUR;
+      }
+    } catch(e){}
+  }
+  function bgmStart(){
+    if (!settings.bgm || bgm.on) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      bgm.on = true;
+      bgm.step = 0;
+      bgm.nextBeat = audioCtx.currentTime + 0.06;
+      bgm.timerId = setInterval(bgmLoop, 80);
+    } catch(e){ bgm.on = false; }
+  }
+  function bgmStop(){
+    if (!bgm.on) return;
+    bgm.on = false;
+    if (bgm.timerId){ clearInterval(bgm.timerId); bgm.timerId = null; }
+  }
+  var bgmAutoStarted = false;
+  function bindBgmGesture(){
+    ["pointerdown","keydown"].forEach(function(ev){
+      document.addEventListener(ev, function(){
+        if (settings.bgm && !bgm.on && !bgmAutoStarted){ bgmAutoStarted = true; bgmStart(); }
+      });
+    });
+  }
+
+  function shuffle(arr){
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--){
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function range(n){ var a = []; for (var i = 1; i <= n; i++) a.push(i); return a; }
+
+  var MASCOTS = ["🐱","🐶","🐼","🦊","🐸","🐰","🐷"];
+  function mascotOf(g){ return MASCOTS[(g - 1) % MASCOTS.length]; }
+  function confetti(n){
+    var emojis = ["🎉","✨","⭐","🎈","⚡","🔥","💙","💛"];
+    for (var i = 0; i < n; i++){
+      var el = document.createElement("span");
+      el.className = "confetti";
+      el.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+      el.style.left = (Math.random() * 100) + "vw";
+      el.style.animationDuration = (1.6 + Math.random() * 1.4) + "s";
+      el.style.animationDelay = (Math.random() * 0.5) + "s";
+      el.style.fontSize = (18 + Math.random() * 18) + "px";
+      document.body.appendChild(el);
+      setTimeout(function(node){ return function(){ if (node.parentNode) node.parentNode.removeChild(node); }; }(el), 3600);
+    }
+  }
+
+  var state = {
+    phase: "draw",
+    round: 0,              // 0..6
+    group: null, actor: null, guesser: null,
+    usedGroups: {},        // 本场已完成的组
+    usedPeople: {},        // 本场已完成的人：key = group + "-" + seat
+    pairByGroup: {},       // 各组本场出场选手
+    roundScores: {},       // 各组本场得分
+    rounds: [],            // 7 轮词组
+    wordIdx: 0,
+    records: [],           // {round, group, word, ok}
+    remaining: 0,          // 毫秒
+    lastFrame: 0,
+    timerId: null,
+    locked: false,
+    covered: false,
+    roundCounted: false,
+    lastTickSec: -1
+  };
+  var drawing = { group:false, actor:false, guesser:false, all:false };
+
+  function showStage(id){
+    ["stage-draw","stage-play","stage-round","stage-result"].forEach(function(s){
+      $(s).classList.toggle("active", s === id);
+    });
+    state.phase = id.replace("stage-","");
+  }
+  function scoreNow(){
+    var n = 0;
+    for (var i = 0; i < state.records.length; i++) if (state.records[i].ok) n++;
+    return n * 2;
+  }
+  function roundScoreNow(){
+    var n = 0;
+    for (var i = 0; i < state.records.length; i++) if (state.records[i].round === state.round + 1 && state.records[i].ok) n++;
+    return n * 2;
+  }
+  function effectivePerRound(){
+    return Math.max(1, Math.min(settings.perRound, Math.floor(WORDS.length / TOTAL_ROUNDS)));
+  }
+  function buildRounds(){
+    var per = effectivePerRound();
+    var pool = shuffle(WORDS).slice(0, per * TOTAL_ROUNDS);
+    var list = [];
+    for (var i = 0; i < TOTAL_ROUNDS; i++) list.push(pool.slice(i * per, (i + 1) * per));
+    return list;
+  }
+
+  // ---------- 每轮抽组与 2 名选手 ----------
+  function availableGroups(){
+    return range(GROUP_COUNT).filter(function(g){ return !state.usedGroups[g]; });
+  }
+  function availableSeats(exclude){
+    return range(SEAT_COUNT).filter(function(s){
+      return s !== exclude && !(state.group && state.usedPeople[state.group + "-" + s]);
+    });
+  }
+  function rollFromPool(numEl, ticketEl, pool, onDone){
+    ticketEl.classList.add("rolling");
+    var steps = 0, total = 18;
+    function step(){
+      numEl.textContent = pool[Math.floor(Math.random() * pool.length)];
+      sfxTick();
+      steps++;
+      if (steps < total) setTimeout(step, 45 + steps * 3);
+      else {
+        var result = pool[Math.floor(Math.random() * pool.length)];
+        numEl.textContent = result;
+        ticketEl.classList.remove("rolling");
+        tone(880, 0.18, "triangle", 0.08);
+        onDone(result);
+      }
+    }
+    step();
+  }
+  function renderUsedBar(){
+    var html = "";
+    for (var g = 1; g <= GROUP_COUNT; g++){
+      var cls = state.usedGroups[g] ? "done" : (state.group === g ? "now" : "");
+      var label = state.usedGroups[g] ? "✓" : "";
+      html += '<span class="used-pill ' + cls + '">' + mascotOf(g) + ' 第 ' + g + ' 组 ' + label + '</span>';
+    }
+    $("used-groups").innerHTML = html;
+    $("draw-step").textContent = "第 " + (state.round + 1) + " / " + TOTAL_ROUNDS + " 轮 · 抽取本轮出场小组与 2 名选手";
+  }
+  function updateDrawCTA(){
+    var busy = drawing.group || drawing.actor || drawing.guesser || drawing.all;
+    var ready = state.group !== null && state.actor !== null && state.guesser !== null && !busy;
+    $("btn-start").disabled = !ready;
+    $("btn-swap").style.display = ready ? "" : "none";
+    $("btn-draw-all").disabled = busy || availableGroups().length === 0;
+    $("draw-actor").disabled = state.group === null || busy;
+    $("draw-guesser").disabled = state.actor === null || busy;
+
+    $("draw-who").innerHTML = ready
+      ? "第 <em>" + state.group + "</em> 组 · 比划 <em>" + state.actor + "</em> 排 / 猜词 <em>" + state.guesser + "</em> 排"
+      : (!state.group ? "先抽组，再抽 2 名选手"
+        : (state.actor === null ? "已抽第 " + state.group + " 组，接着抽比划者"
+          : (state.guesser === null ? "已抽比划者第 " + state.actor + " 排，接着抽猜词者" : "正在抽取中…")));
+    $("draw-hint").textContent = "剩余 " + availableGroups().length + " 个未出场组 · 组和选手均不重复 · 每轮结束后重抽";
+    renderUsedBar();
+  }
+  function clearDrawSelections(){
+    state.group = null; state.actor = null; state.guesser = null;
+    $("num-group").textContent = "?";
+    $("num-actor").textContent = "?";
+    $("num-guesser").textContent = "?";
+    $("mascot-cta").textContent = "🎈";
+    $("redraw-group").style.display = "none";
+    $("redraw-actor").style.display = "none";
+    $("redraw-guesser").style.display = "none";
+    updateDrawCTA();
+  }
+  function drawGroup(done, fromAll){
+    if (drawing.group || (drawing.all && !fromAll)) { if (done) done(); return; }
+    var pool = availableGroups();
+    if (pool.length === 0){ if (done) done(); return; }
+    drawing.group = true;
+    state.group = null; state.actor = null; state.guesser = null;
+    $("num-group").textContent = "?";
+    $("num-actor").textContent = "?";
+    $("num-guesser").textContent = "?";
+    $("redraw-group").style.display = "none";
+    $("redraw-actor").style.display = "none";
+    $("redraw-guesser").style.display = "none";
+    updateDrawCTA();
+    rollFromPool($("num-group"), $("ticket-group"), pool, function(n){
+      state.group = n; drawing.group = false;
+      $("mascot-cta").textContent = mascotOf(n);
+      $("redraw-group").style.display = "";
+      updateDrawCTA();
+      if (done) done();
+    });
+  }
+  function drawActor(done, fromAll){
+    if (drawing.actor || (drawing.all && !fromAll) || state.group === null) { if (done) done(); return; }
+    var pool = availableSeats(state.guesser);
+    drawing.actor = true;
+    state.actor = null;
+    $("num-actor").textContent = "?";
+    $("redraw-actor").style.display = "none";
+    updateDrawCTA();
+    rollFromPool($("num-actor"), $("ticket-actor"), pool, function(n){
+      state.actor = n; drawing.actor = false;
+      $("redraw-actor").style.display = "";
+      updateDrawCTA();
+      if (done) done();
+    });
+  }
+  function drawGuesser(done, fromAll){
+    if (drawing.guesser || (drawing.all && !fromAll) || state.actor === null) { if (done) done(); return; }
+    var pool = availableSeats(state.actor);
+    drawing.guesser = true;
+    state.guesser = null;
+    $("num-guesser").textContent = "?";
+    $("redraw-guesser").style.display = "none";
+    updateDrawCTA();
+    rollFromPool($("num-guesser"), $("ticket-guesser"), pool, function(n){
+      state.guesser = n; drawing.guesser = false;
+      $("redraw-guesser").style.display = "";
+      updateDrawCTA();
+      if (done) done();
+    });
+  }
+  function drawAll(){
+    if (drawing.all || availableGroups().length === 0) return;
+    drawing.all = true;
+    updateDrawCTA();
+    drawGroup(function(){
+      drawActor(function(){
+        drawGuesser(function(){ drawing.all = false; updateDrawCTA(); }, true);
+      }, true);
+    }, true);
+  }
+  function swapRoles(){
+    if (state.actor === null || state.guesser === null) return;
+    var t = state.actor; state.actor = state.guesser; state.guesser = t;
+    $("num-actor").textContent = state.actor;
+    $("num-guesser").textContent = state.guesser;
+    updateDrawCTA();
+    sfxTick();
+  }
+
+  // ---------- 竞猜 ----------
+  function startRound(){
+    if (state.group === null || state.actor === null || state.guesser === null) return;
+    state.wordIdx = 0;
+    state.roundCounted = false;
+    state.covered = false;
+    $("word-card").classList.remove("covered");
+    $("btn-cover").textContent = "遮住词语";
+    showStage("stage-play");
+    startWord();
+  }
+  function updateHUD(){
+    $("hud-mascot").textContent = mascotOf(state.group);
+    $("hud-group").innerHTML = "第 <em>" + state.group + "</em> 组 · 比划 <em>" + state.actor + "</em> 排 / 猜词 <em>" + state.guesser + "</em> 排";
+    $("hud-round").textContent = "第 " + (state.round + 1) + " / " + TOTAL_ROUNDS + " 轮";
+    $("hud-progress").textContent = "第 " + (state.wordIdx + 1) + " / " + state.rounds[state.round].length + " 词";
+    $("hud-correct").textContent = "本轮答对 " + state.records.filter(function(r){ return r.round === state.round + 1 && r.ok; }).length + " 词";
+    $("hud-score").textContent = "本轮 " + roundScoreNow() + " 分";
+    $("round-tag").textContent = "第 " + (state.round + 1) + " 轮 · 第 " + (state.wordIdx + 1) + " 词";
+  }
+  function paintClock(){
+    var ms = Math.max(0, state.remaining);
+    var sec = Math.ceil(ms / 1000);
+    $("clock-sec").textContent = sec;
+    $("clock-bar").style.strokeDashoffset = (CIRC * (1 - ms / (settings.seconds * 1000))).toFixed(2);
+    $("timer-card").classList.toggle("urgent", sec <= 10 && sec > 0);
+    if (sec > 0 && sec !== state.lastTickSec) sfxCount(sec);
+    state.lastTickSec = sec;
+  }
+  function stopTimer(){
+    if (state.timerId !== null){ clearInterval(state.timerId); state.timerId = null; }
+  }
+  function startWord(){
+    stopTimer();
+    state.locked = false;
+    $("feedback").className = "feedback";
+    $("timer-note").textContent = "倒计时内猜出由裁判点「回答正确」";
+    var w = state.rounds[state.round][state.wordIdx];
+    $("word-text").textContent = w;
+    var wEl = $("word-text");
+    wEl.style.animation = "none";
+    void wEl.offsetWidth;
+    wEl.style.animation = "";
+    $("word-text").classList.toggle("long", w.length >= 5);
+    state.remaining = settings.seconds * 1000;
+    state.lastFrame = performance.now();
+    state.lastTickSec = -1;
+    updateHUD();
+    paintClock();
+    state.timerId = setInterval(tick, 40);
+  }
+  function tick(){
+    if (state.locked) { state.lastFrame = performance.now(); return; }
+    var now = performance.now();
+    state.remaining -= (now - state.lastFrame);
+    state.lastFrame = now;
+    if (state.remaining <= 0){
+      state.remaining = 0;
+      paintClock();
+      finishWord(false, true);
+    } else paintClock();
+  }
+  function finishWord(ok, timeout){
+    if (state.locked) return;
+    state.locked = true;
+    stopTimer();
+    var w = state.rounds[state.round][state.wordIdx];
+    state.records.push({ round: state.round + 1, group: state.group, word: w, ok: ok });
+    updateHUD();
+    var fb = $("feedback");
+    var m = mascotOf(state.group);
+    fb.textContent = ok ? (m + " 回答正确 +2 分 🎉") : (timeout ? (m + " 时间到 · 不加分") : (m + " 跳过 · 不加分"));
+    fb.className = "feedback show " + (ok ? "ok" : "fail");
+    if (ok) { sfxOK(); confetti(16); } else sfxFail();
+    $("timer-note").textContent = ok ? "加 2 分，即将进入下一个词" : "自动进入下一个词";
+    setTimeout(function(){
+      if (state.phase !== "play") return;
+      state.wordIdx++;
+      if (state.wordIdx >= state.rounds[state.round].length) showRoundSummary();
+      else startWord();
+    }, 850);
+  }
+  function toggleCover(){
+    state.covered = !state.covered;
+    $("word-card").classList.toggle("covered", state.covered);
+    $("btn-cover").textContent = state.covered ? "显示词语" : "遮住词语";
+  }
+
+  // ---------- 轮次小结 / 结算 ----------
+  function logHTML(list){
+    return list.map(function(r){
+      return '<div class="log-row"><div><span class="rnd">第'+r.round+'轮</span>'+escapeHTML(r.word)+
+        '</div><span class="mark '+(r.ok?'ok':'fail')+'">'+(r.ok?'回答正确 +2':'未猜出 / 超时 0')+'</span></div>';
+    }).join("");
+  }
+  function escapeHTML(s){
+    return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
+  function showRoundSummary(){
+    stopTimer();
+    var g = state.group;
+    var r = state.round + 1;
+    var score = roundScoreNow();
+    if (!state.roundCounted){
+      state.usedGroups[g] = true;
+      state.usedPeople[g + "-" + state.actor] = true;
+      state.usedPeople[g + "-" + state.guesser] = true;
+      state.pairByGroup[g] = { actor: state.actor, guesser: state.guesser };
+      state.roundScores[g] = score;
+      totals[g] += score;
+      state.roundCounted = true;
+      saveState();
+    }
+    showStage("stage-round");
+    var list = state.records.filter(function(x){ return x.round === r; });
+    var ok = list.filter(function(x){ return x.ok; }).length;
+    $("round-title").textContent = "第 " + r + " 轮完成 · 第 " + g + " 组";
+    $("round-meta").innerHTML = "<span>比划：第 " + state.actor + " 排</span><span>猜词：第 " + state.guesser +
+      " 排</span><span>本轮答对 " + ok + " / " + list.length + " 词</span><span>本轮 +" + score + " 分 · 累计 " + totals[g] + " 分</span>";
+    $("round-log").innerHTML = logHTML(list);
+    $("btn-next-round").textContent = r < TOTAL_ROUNDS ? "重抽下一组与选手" : "查看各组总得分";
+    $("btn-reroll").style.display = r < TOTAL_ROUNDS ? "" : "none";
+    sfxDone();
+    confetti(20);
+  }
+  function nextRound(){
+    if (state.round >= TOTAL_ROUNDS - 1){ showResult(); return; }
+    state.round++;
+    clearDrawSelections();
+    showStage("stage-draw");
+  }
+  function rerollRound(){
+    var next = state.round + 1;
+    if (next >= TOTAL_ROUNDS) return;
+    var used = [];
+    state.rounds.forEach(function(words, idx){ if (idx !== next) used = used.concat(words); });
+    var rest = WORDS.filter(function(w){ return used.indexOf(w) < 0; });
+    var need = state.rounds[next].length;
+    state.rounds[next] = rest.length >= need ? shuffle(rest).slice(0, need) : shuffle(state.rounds[next]);
+    $("btn-next-round").textContent = "重抽下一组与选手 · 下一轮词组已重抽";
+    sfxTick();
+  }
+  function leaderLine(){
+    var best = -1, leaders = [];
+    for (var i = 1; i <= GROUP_COUNT; i++){
+      if (totals[i] > best){ best = totals[i]; leaders = [i]; }
+      else if (totals[i] === best) leaders.push(i);
+    }
+    if (best <= 0) return "各组总得分（7 组）";
+    return "各组总得分 · 当前领先：第 " + leaders.join("、第 ") + " 组（" + best + " 分）";
+  }
+  function boardHTML(showDetail){
+    var data = range(GROUP_COUNT).map(function(i){ return { group:i, total:totals[i] }; });
+    data.sort(function(a,b){ return b.total - a.total || a.group - b.group; });
+    var html = '<tr><th>名次</th><th>组别</th>';
+    if (showDetail) html += '<th>出场选手</th><th>本场</th>';
+    html += '<th>总得分</th></tr>';
+    data.forEach(function(r, idx){
+      var pair = state.pairByGroup[r.group];
+      html += '<tr'+(r.group===state.group?' class="now"':'')+'><td>'+(idx+1)+'</td><td>第 '+r.group+' 组</td>';
+      if (showDetail) html += '<td>'+(pair ? ('比划 '+pair.actor+' 排 / 猜词 '+pair.guesser+' 排') : '—')+'</td>'+
+        '<td>'+(state.roundScores[r.group] !== undefined ? state.roundScores[r.group] : 0)+'</td>';
+      html += '<td>'+r.total+' 分</td></tr>';
+    });
+    return html;
+  }
+  function showResult(){
+    stopTimer();
+    showStage("stage-result");
+    var ok = state.records.filter(function(r){ return r.ok; }).length;
+    $("result-title").textContent = "7 轮结束 · 7 个组全部完成";
+    $("result-mascots").innerHTML = MASCOTS.map(function(m){ return "<span>" + m + "</span>"; }).join("");
+    $("result-score").innerHTML = scoreNow() + "<small>分（本场总分）</small>";
+    $("result-meta").innerHTML = "<span>共 " + state.records.length + " 个词</span><span>答对 " + ok + " 词</span><span>未猜出 " + (state.records.length - ok) + " 词</span><span>7 组各出场 1 次</span>";
+    $("result-log").innerHTML = logHTML(state.records);
+    $("result-board-title").textContent = leaderLine();
+    $("result-board").innerHTML = boardHTML(true);
+    sfxDone();
+    confetti(34);
+  }
+  function backToDraw(){
+    state.round = 0;
+    state.usedGroups = {};
+    state.usedPeople = {};
+    state.pairByGroup = {};
+    state.roundScores = {};
+    state.rounds = buildRounds();
+    state.wordIdx = 0;
+    state.records = [];
+    state.roundCounted = false;
+    clearDrawSelections();
+    showStage("stage-draw");
+  }
+  function copyResult(){
+    var ok = state.records.filter(function(r){ return r.ok; }).length;
+    var lines = ["你比划我猜｜本场总分 " + scoreNow() + " 分（答对 " + ok + " / " + state.records.length + " 词）", "各组总得分："];
+    for (var g = 1; g <= GROUP_COUNT; g++){
+      var pair = state.pairByGroup[g];
+      lines.push("第 " + g + " 组：" + totals[g] + " 分" + (pair ? ("（比划 " + pair.actor + " 排 / 猜词 " + pair.guesser + " 排）") : ""));
+    }
+    var txt = lines.join("\n");
+    function copied(){
+      $("btn-copy").textContent = "已复制成绩";
+      setTimeout(function(){ $("btn-copy").textContent = "复制成绩"; }, 1800);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(copied, function(){ fallbackCopy(txt, copied); });
+    } else fallbackCopy(txt, copied);
+  }
+  function fallbackCopy(txt, done){
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = txt;
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      if (ok) done(); else $("btn-copy").textContent = "复制失败，请手动记录";
+    } catch(e){ $("btn-copy").textContent = "复制失败，请手动记录"; }
+  }
+  function clearBoard(){
+    if (!window.confirm("确定清空全部 7 个组的累计成绩吗？")) return;
+    for (var k = 1; k <= GROUP_COUNT; k++) totals[k] = 0;
+    saveState();
+    renderBoardModal();
+    if (state.phase === "result"){
+      $("result-board-title").textContent = leaderLine();
+      $("result-board").innerHTML = boardHTML(true);
+    }
+  }
+
+  // ---------- 设置与弹层 ----------
+  function renderSettings(){
+    $("opt-sec").innerHTML = [15,30,45,60].map(function(v){
+      return '<button class="opt'+(settings.seconds===v?' on':'')+'" data-sec="'+v+'">'+v+' 秒</button>';
+    }).join("");
+    $("opt-words").innerHTML = [2,3,4].map(function(v){
+      return '<button class="opt'+(settings.perRound===v?' on':'')+'" data-words="'+v+'">'+v+' 个词</button>';
+    }).join("");
+    $("btn-sound").textContent = "音效：" + (settings.sound ? "开" : "关");
+    $("btn-sound").setAttribute("aria-pressed", settings.sound ? "true" : "false");
+    $("btn-bgm").textContent = "音乐：" + (settings.bgm ? "开" : "关");
+    $("btn-bgm").setAttribute("aria-pressed", settings.bgm ? "true" : "false");
+    var per = effectivePerRound();
+    $("rule-sec").textContent = settings.seconds;
+    $("rule-words").textContent = per;
+    $("pool-count").textContent = WORDS.length;
+    $("pool-tip").textContent = "词库共 " + WORDS.length + " 词，7 轮 × " + per + " 词 = " + (TOTAL_ROUNDS * per) + " 词，全部不重复。";
+    saveState();
+  }
+  function openWordsEditor(){
+    $("words-editor").value = WORDS.join("\n");
+    $("words-editor-tip").textContent = "当前 " + WORDS.length + " 词；建议不少于 " + (TOTAL_ROUNDS * settings.perRound) + " 词，以保证 7 轮不重样。";
+    modal("modal-words", true);
+  }
+  function saveWordsEditor(){
+    var lines = $("words-editor").value.split(/\r?\n/).map(function(x){ return x.trim(); }).filter(Boolean);
+    var uniq = [], seen = {};
+    lines.forEach(function(w){ if (!seen[w]){ seen[w] = true; uniq.push(w); } });
+    if (uniq.length < 2){ $("words-editor-tip").textContent = "至少需要 2 个词，请检查输入。"; return; }
+    WORDS = uniq;
+    saveState();
+    renderSettings();
+    modal("modal-words", false);
+  }
+  function restoreDefaultWords(){
+    WORDS = DEFAULT_WORDS.slice();
+    saveState();
+    renderSettings();
+    $("words-editor").value = WORDS.join("\n");
+    $("words-editor-tip").textContent = "已恢复默认词库（" + WORDS.length + " 词）。";
+  }
+  function renderBoardModal(){
+    $("board-modal").innerHTML = boardHTML(false);
+  }
+  function modal(id, open){ $(id).classList.toggle("open", open); }
+
+  // ---------- 绑定 ----------
+  $("draw-group").addEventListener("click", function(){ drawGroup(); });
+  $("redraw-group").addEventListener("click", function(){ drawGroup(); });
+  $("draw-actor").addEventListener("click", function(){ drawActor(); });
+  $("redraw-actor").addEventListener("click", function(){ drawActor(); });
+  $("draw-guesser").addEventListener("click", function(){ drawGuesser(); });
+  $("redraw-guesser").addEventListener("click", function(){ drawGuesser(); });
+  $("btn-draw-all").addEventListener("click", drawAll);
+  $("btn-swap").addEventListener("click", swapRoles);
+  $("btn-start").addEventListener("click", startRound);
+  $("btn-correct").addEventListener("click", function(){ finishWord(true, false); });
+  $("btn-skip").addEventListener("click", function(){ finishWord(false, false); });
+  $("btn-cover").addEventListener("click", toggleCover);
+  $("btn-next-round").addEventListener("click", nextRound);
+  $("btn-reroll").addEventListener("click", rerollRound);
+  $("btn-again").addEventListener("click", backToDraw);
+  $("btn-copy").addEventListener("click", copyResult);
+  $("btn-reset-board").addEventListener("click", clearBoard);
+  $("btn-settings").addEventListener("click", function(){ renderSettings(); modal("modal-settings", true); });
+  $("btn-close-settings").addEventListener("click", function(){ modal("modal-settings", false); });
+  $("btn-board").addEventListener("click", function(){ renderBoardModal(); modal("modal-board", true); });
+  $("btn-reset").addEventListener("click", function(){
+    if (!window.confirm("确定把 7 个组的累计成绩全部清零吗？此操作不可撤销。")) return;
+    resetTotals();
+    $("btn-reset").textContent = "已清零";
+    setTimeout(function(){ $("btn-reset").textContent = "重置成绩"; }, 1600);
+  });
+  $("btn-close-board").addEventListener("click", function(){ modal("modal-board", false); });
+  $("btn-clear-modal").addEventListener("click", clearBoard);
+  $("btn-sound").addEventListener("click", function(){ settings.sound = !settings.sound; renderSettings(); if(settings.sound) sfxTick(); });
+  $("btn-bgm").addEventListener("click", function(){
+    settings.bgm = !settings.bgm;
+    renderSettings(); saveState();
+    if (settings.bgm){ bgmAutoStarted = true; bgmStart(); } else bgmStop();
+  });
+  bindBgmGesture();
+  $("opt-sec").addEventListener("click", function(e){
+    var b = e.target.closest("[data-sec]"); if (!b) return;
+    settings.seconds = parseInt(b.dataset.sec, 10);
+    renderSettings();
+    if (state.phase === "play" && !state.locked){ state.remaining = settings.seconds * 1000; paintClock(); }
+  });
+  $("opt-words").addEventListener("click", function(e){
+    var b = e.target.closest("[data-words]"); if (!b) return;
+    settings.perRound = parseInt(b.dataset.words, 10);
+    renderSettings();
+  });
+  $("btn-edit-words").addEventListener("click", openWordsEditor);
+  $("btn-save-words").addEventListener("click", saveWordsEditor);
+  $("btn-default-words").addEventListener("click", restoreDefaultWords);
+  $("btn-close-words").addEventListener("click", function(){ modal("modal-words", false); });
+  document.querySelectorAll(".modal").forEach(function(m){
+    m.addEventListener("click", function(e){ if (e.target === m) m.classList.remove("open"); });
+  });
+  document.addEventListener("keydown", function(e){
+    if (document.querySelector(".modal.open")){ if (e.key === "Escape") document.querySelectorAll(".modal.open").forEach(function(m){m.classList.remove("open");}); return; }
+    if (state.phase !== "play") return;
+    if (e.code === "Space" || e.key === " "){ e.preventDefault(); finishWord(true, false); }
+    else if (e.key === "Enter"){ e.preventDefault(); finishWord(false, false); }
+    else if (e.key === "c" || e.key === "C"){ toggleCover(); }
+  });
+
+  state.rounds = buildRounds();
+  renderSettings();
+  clearDrawSelections();
+})();
+</script>
+</body>
+</html>

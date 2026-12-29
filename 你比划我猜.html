@@ -185,6 +185,7 @@
   }
   .feedback.show{display:grid;animation:fbPop .45s cubic-bezier(.2,1.5,.4,1) both}
   .feedback.ok{background:linear-gradient(135deg,#2BD98A,#12B76A);color:#fff}
+  .feedback.silent{background:linear-gradient(135deg,#FFC93D,var(--orange));color:var(--ink)}
   .feedback.fail{background:linear-gradient(135deg,#FF6B8A,#F04438);color:#fff}
   .timer-card{padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
   .timer-title{font-size:14px;font-weight:900;color:var(--muted);letter-spacing:.08em}
@@ -209,8 +210,14 @@
   @keyframes shakeX{0%,100%{transform:translateX(0)}25%{transform:translateX(-9px)}75%{transform:translateX(9px)}}
   @keyframes confettiFall{to{transform:translateY(112vh) rotate(720deg)}}
   .timer-note{font-size:13px;color:var(--muted);font-weight:700;text-align:center}
-  .controls{display:grid;grid-template-columns:1.8fr 1fr;gap:12px}
+  .controls{display:grid;grid-template-columns:1.5fr 1.3fr 1fr;gap:12px}
   .controls button{min-height:74px;font-size:18px}
+  .controls .silent{
+    background:linear-gradient(135deg,var(--mark),var(--orange));color:var(--ink);
+    font-weight:900;box-shadow:0 8px 18px rgba(255,159,69,.32)
+  }
+  .controls .silent:hover{filter:brightness(1.06);transform:translateY(-2px) scale(1.02)}
+  .controls .silent:active{transform:scale(.98)}
   .controls .skip{background:var(--bad-soft);color:var(--bad);border:1.5px solid #F4C7C5}
   .controls .skip:hover{background:#F9D9D7}
 
@@ -223,6 +230,7 @@
   .log-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;background:#F7FBFF;border:2px solid #D6E8FF;border-radius:12px;font-size:16px;font-weight:700;animation:rise .4s cubic-bezier(.2,1.35,.45,1) both}
   .log-row .mark{font-size:14px;font-weight:900;padding:4px 10px;border-radius:7px;white-space:nowrap}
   .log-row .mark.ok{background:var(--good-soft);color:var(--good)}
+  .log-row .mark.silent{background:var(--mark-soft);color:#A15C00}
   .log-row .mark.fail{background:var(--bad-soft);color:var(--bad)}
   .log-row .rnd{font-size:12px;color:var(--muted);font-weight:800;margin-right:8px}
   .board-title{font-size:15px;font-weight:900;color:var(--ink);background:var(--mark-soft);padding:8px 16px;border-radius:9px}
@@ -260,7 +268,7 @@
     .ticket .num{font-size:clamp(64px,14vw,100px)}
     .play-grid{grid-template-columns:1fr}
     .word-card{min-height:240px}
-    .controls{grid-template-columns:1.6fr 1fr}
+    .controls{grid-template-columns:1fr}
     .center-stage{padding:22px 18px}
   }
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -339,7 +347,7 @@
     </div>
     <div class="rules">
       <span>每词倒计时 <b id="rule-sec">60</b> 秒</span>
-      <span>裁判点「回答正确」加 2 分</span>
+      <span>猜出 +2 分 · 纯比划无声 +3 分</span>
       <span>超时自动进入下一词，不加分</span>
       <span>每轮 <b id="rule-words">3</b> 个词 · 共 7 轮 · 词组不重样</span>
     </div>
@@ -381,11 +389,12 @@
           </div>
           <div class="unit">秒</div>
         </div>
-        <div class="timer-note" id="timer-note">倒计时内猜出由裁判点「回答正确」</div>
+        <div class="timer-note" id="timer-note">倒计时内猜出点「回答正确」，仅靠比划动作猜出点「无声」</div>
       </div>
     </div>
     <div class="controls">
       <button class="btn-primary btn-good" id="btn-correct">回答正确 +2 分</button>
+      <button class="silent" id="btn-silent">无声 +3 分</button>
       <button class="btn-ghost skip" id="btn-skip">跳过 / 不加分</button>
     </div>
   </section>
@@ -423,7 +432,7 @@
     </div>
   </section>
 
-  <footer>裁判快捷键：空格 = 回答正确 +2 分　·　Enter = 跳过不加分　·　C = 遮挡 / 显示词语</footer>
+  <footer>裁判快捷键：空格 = 回答正确 +2 分　·　S = 无声 +3 分　·　Enter = 跳过不加分　·　C = 遮挡 / 显示词语</footer>
 </div>
 
 <!-- 设置 -->
@@ -711,7 +720,7 @@
     roundScores: {},       // 各组本场得分
     rounds: [],            // 7 轮词组
     wordIdx: 0,
-    records: [],           // {round, group, word, ok}
+    records: [],           // {round, group, word, ok, pts}  pts: 0 / 2 / 3
     remaining: 0,          // 毫秒
     lastFrame: 0,
     timerId: null,
@@ -730,13 +739,13 @@
   }
   function scoreNow(){
     var n = 0;
-    for (var i = 0; i < state.records.length; i++) if (state.records[i].ok) n++;
-    return n * 2;
+    for (var i = 0; i < state.records.length; i++) n += state.records[i].pts || 0;
+    return n;
   }
   function roundScoreNow(){
     var n = 0;
-    for (var i = 0; i < state.records.length; i++) if (state.records[i].round === state.round + 1 && state.records[i].ok) n++;
-    return n * 2;
+    for (var i = 0; i < state.records.length; i++) if (state.records[i].round === state.round + 1) n += state.records[i].pts || 0;
+    return n;
   }
   function effectivePerRound(){
     return Math.max(1, Math.min(settings.perRound, Math.floor(WORDS.length / TOTAL_ROUNDS)));
@@ -920,7 +929,7 @@
     stopTimer();
     state.locked = false;
     $("feedback").className = "feedback";
-    $("timer-note").textContent = "倒计时内猜出由裁判点「回答正确」";
+    $("timer-note").textContent = "倒计时内猜出点「回答正确」，仅靠比划动作猜出点「无声」";
     var w = state.rounds[state.round][state.wordIdx];
     $("word-text").textContent = w;
     var wEl = $("word-text");
@@ -943,22 +952,27 @@
     if (state.remaining <= 0){
       state.remaining = 0;
       paintClock();
-      finishWord(false, true);
+      finishWord(false, true, 0);
     } else paintClock();
   }
-  function finishWord(ok, timeout){
+  function finishWord(ok, timeout, pts){
     if (state.locked) return;
     state.locked = true;
     stopTimer();
     var w = state.rounds[state.round][state.wordIdx];
-    state.records.push({ round: state.round + 1, group: state.group, word: w, ok: ok });
+    pts = ok ? (pts === 3 ? 3 : 2) : 0;
+    state.records.push({ round: state.round + 1, group: state.group, word: w, ok: ok, pts: pts });
     updateHUD();
     var fb = $("feedback");
     var m = mascotOf(state.group);
-    fb.textContent = ok ? (m + " 回答正确 +2 分 🎉") : (timeout ? (m + " 时间到 · 不加分") : (m + " 跳过 · 不加分"));
-    fb.className = "feedback show " + (ok ? "ok" : "fail");
-    if (ok) { sfxOK(); confetti(16); } else sfxFail();
-    $("timer-note").textContent = ok ? "加 2 分，即将进入下一个词" : "自动进入下一个词";
+    var silent = ok && pts === 3;
+    fb.textContent = silent ? (m + " 无声猜出 +3 分 🎉")
+      : (ok ? (m + " 回答正确 +2 分 🎉")
+      : (timeout ? (m + " 时间到 · 不加分") : (m + " 跳过 · 不加分")));
+    fb.className = "feedback show " + (silent ? "silent" : (ok ? "ok" : "fail"));
+    if (ok) { sfxOK(); confetti(silent ? 24 : 16); } else sfxFail();
+    $("timer-note").textContent = silent ? "仅靠比划动作猜出，加 3 分，即将进入下一个词"
+      : (ok ? "加 2 分，即将进入下一个词" : "自动进入下一个词");
     setTimeout(function(){
       if (state.phase !== "play") return;
       state.wordIdx++;
@@ -975,8 +989,10 @@
   // ---------- 轮次小结 / 结算 ----------
   function logHTML(list){
     return list.map(function(r){
+      var silent = r.ok && r.pts === 3;
       return '<div class="log-row"><div><span class="rnd">第'+r.round+'轮</span>'+escapeHTML(r.word)+
-        '</div><span class="mark '+(r.ok?'ok':'fail')+'">'+(r.ok?'回答正确 +2':'未猜出 / 超时 0')+'</span></div>';
+        '</div><span class="mark '+(silent?'silent':(r.ok?'ok':'fail'))+'">'+
+        (silent?'无声猜出 +3':(r.ok?'回答正确 +2':'未猜出 / 超时 0'))+'</span></div>';
     }).join("");
   }
   function escapeHTML(s){
@@ -1173,8 +1189,9 @@
   $("btn-draw-all").addEventListener("click", drawAll);
   $("btn-swap").addEventListener("click", swapRoles);
   $("btn-start").addEventListener("click", startRound);
-  $("btn-correct").addEventListener("click", function(){ finishWord(true, false); });
-  $("btn-skip").addEventListener("click", function(){ finishWord(false, false); });
+  $("btn-correct").addEventListener("click", function(){ finishWord(true, false, 2); });
+  $("btn-silent").addEventListener("click", function(){ finishWord(true, false, 3); });
+  $("btn-skip").addEventListener("click", function(){ finishWord(false, false, 0); });
   $("btn-cover").addEventListener("click", toggleCover);
   $("btn-next-round").addEventListener("click", nextRound);
   $("btn-reroll").addEventListener("click", rerollRound);
@@ -1220,8 +1237,9 @@
   document.addEventListener("keydown", function(e){
     if (document.querySelector(".modal.open")){ if (e.key === "Escape") document.querySelectorAll(".modal.open").forEach(function(m){m.classList.remove("open");}); return; }
     if (state.phase !== "play") return;
-    if (e.code === "Space" || e.key === " "){ e.preventDefault(); finishWord(true, false); }
-    else if (e.key === "Enter"){ e.preventDefault(); finishWord(false, false); }
+    if (e.code === "Space" || e.key === " "){ e.preventDefault(); finishWord(true, false, 2); }
+    else if (e.key === "s" || e.key === "S"){ e.preventDefault(); finishWord(true, false, 3); }
+    else if (e.key === "Enter"){ e.preventDefault(); finishWord(false, false, 0); }
     else if (e.key === "c" || e.key === "C"){ toggleCover(); }
   });
 

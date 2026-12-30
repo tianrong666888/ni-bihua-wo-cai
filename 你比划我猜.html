@@ -280,7 +280,7 @@
   <header>
     <div class="brand">
       <h1>你<span>比划</span>我猜</h1>
-      <div class="sub">7 组 · 每组 5 人 · 每组抽 2 人 · 7 轮不重样</div>
+      <div class="sub">7 组 · 学号 1–35（每组 5 人）· 每组抽 2 个学号 · 7 轮不重样</div>
     </div>
     <div class="toolbar">
       <button class="tool" id="btn-sound" aria-pressed="true" title="开关音效">音效：开</button>
@@ -293,7 +293,7 @@
 
   <!-- 阶段 1：每轮抽取组与 2 名选手 -->
   <section class="stage active" id="stage-draw">
-    <div class="step-line"><span class="dot">1</span><span id="draw-step">第 1 / 7 轮 · 抽取本轮出场小组与 2 名选手</span></div>
+    <div class="step-line"><span class="dot">1</span><span id="draw-step">第 1 / 7 轮 · 抽取本轮出场小组与 2 个学号</span></div>
     <div class="used-bar" id="used-bar">已出场组：<span id="used-groups"></span></div>
     <div class="draw-wrap">
       <div class="panel draw-card">
@@ -309,11 +309,11 @@
         </div>
       </div>
       <div class="panel draw-card">
-        <div class="label">选手 A <span class="role actor">比划</span></div>
+        <div class="label">选手 A <span class="role actor">比划</span> · 学号</div>
         <div class="ticket" id="ticket-actor">
-          <div class="prefix">第</div>
+          <div class="prefix">学号</div>
           <div class="num" id="num-actor">?</div>
-          <div class="unit">排</div>
+          <div class="unit">号</div>
         </div>
         <div class="card-actions">
           <button class="btn-primary" id="draw-actor" disabled>抽比划者</button>
@@ -321,11 +321,11 @@
         </div>
       </div>
       <div class="panel draw-card">
-        <div class="label">选手 B <span class="role guesser">猜词</span></div>
+        <div class="label">选手 B <span class="role guesser">猜词</span> · 学号</div>
         <div class="ticket guesser-ticket" id="ticket-guesser">
-          <div class="prefix">第</div>
+          <div class="prefix">学号</div>
           <div class="num" id="num-guesser">?</div>
-          <div class="unit">排</div>
+          <div class="unit">号</div>
         </div>
         <div class="card-actions">
           <button class="btn-primary" id="draw-guesser" disabled>抽猜词者</button>
@@ -336,8 +336,8 @@
     <div class="draw-cta">
       <div class="mascot-big" id="mascot-cta" aria-hidden="true">🎈</div>
       <div>
-        <div class="who" id="draw-who">先抽组，再抽 2 名选手</div>
-        <div class="hint" id="draw-hint">7 轮恰好抽完 7 个组，组和选手都不会重复</div>
+        <div class="who" id="draw-who">先抽组，再抽 2 个学号</div>
+        <div class="hint" id="draw-hint">学号 1–35 分属 7 个组，7 轮抽到的学号整体不重复</div>
       </div>
       <div class="mini">
         <button id="btn-draw-all">一键抽齐</button>
@@ -357,7 +357,7 @@
   <section class="stage" id="stage-play">
     <div class="hud">
       <div>
-        <div class="group" id="hud-group">第 <em>1</em> 组 · 比划 <em>1</em> 排 / 猜词 <em>2</em> 排</div>
+        <div class="group" id="hud-group">第 <em>1</em> 组 · 比划 <em>1</em> 号 / 猜词 <em>2</em> 号</div>
         <div class="pair" id="hud-pair">一人比划，一人猜</div>
       </div>
       <div class="chips">
@@ -505,6 +505,7 @@
   var TOTAL_ROUNDS = 7;
   var GROUP_COUNT = 7;
   var SEAT_COUNT = 5;
+  var STUDENT_COUNT = 35;   // 学号 1–35，共 35 人
   var CIRC = 2 * Math.PI * 86;
   var settings = { seconds: 60, perRound: 3, sound: true, bgm: true, ver: 3 };
   var totals = {1:0,2:0,3:0,4:0,5:0,6:0,7:0};
@@ -715,8 +716,8 @@
     round: 0,              // 0..6
     group: null, actor: null, guesser: null,
     usedGroups: {},        // 本场已完成的组
-    usedPeople: {},        // 本场已完成的人：key = group + "-" + seat
-    pairByGroup: {},       // 各组本场出场选手
+    usedNumbers: {},       // 本场已抽出的学号：key = 学号（1–35 全局不重复）
+    pairByGroup: {},       // 各组本场出场学号
     roundScores: {},       // 各组本场得分
     rounds: [],            // 7 轮词组
     wordIdx: 0,
@@ -758,13 +759,20 @@
     return list;
   }
 
-  // ---------- 每轮抽组与 2 名选手 ----------
+  // ---------- 每轮抽组与 2 个学号（1–35，每组 5 个学号，全局不重复） ----------
   function availableGroups(){
     return range(GROUP_COUNT).filter(function(g){ return !state.usedGroups[g]; });
   }
-  function availableSeats(exclude){
-    return range(SEAT_COUNT).filter(function(s){
-      return s !== exclude && !(state.group && state.usedPeople[state.group + "-" + s]);
+  function numbersOf(g){
+    return range(SEAT_COUNT).map(function(i){ return (g - 1) * SEAT_COUNT + i; });
+  }
+  function groupRangeText(g){
+    var ns = numbersOf(g);
+    return ns[0] + "–" + ns[ns.length - 1];
+  }
+  function availableNumbers(exclude){
+    return numbersOf(state.group).filter(function(n){
+      return n !== exclude && !state.usedNumbers[n];
     });
   }
   function rollFromPool(numEl, ticketEl, pool, onDone){
@@ -790,10 +798,10 @@
     for (var g = 1; g <= GROUP_COUNT; g++){
       var cls = state.usedGroups[g] ? "done" : (state.group === g ? "now" : "");
       var label = state.usedGroups[g] ? "✓" : "";
-      html += '<span class="used-pill ' + cls + '">' + mascotOf(g) + ' 第 ' + g + ' 组 ' + label + '</span>';
+      html += '<span class="used-pill ' + cls + '">' + mascotOf(g) + ' 第 ' + g + ' 组 (' + groupRangeText(g) + ') ' + label + '</span>';
     }
     $("used-groups").innerHTML = html;
-    $("draw-step").textContent = "第 " + (state.round + 1) + " / " + TOTAL_ROUNDS + " 轮 · 抽取本轮出场小组与 2 名选手";
+    $("draw-step").textContent = "第 " + (state.round + 1) + " / " + TOTAL_ROUNDS + " 轮 · 抽取本轮出场小组与 2 个学号";
   }
   function updateDrawCTA(){
     var busy = drawing.group || drawing.actor || drawing.guesser || drawing.all;
@@ -805,11 +813,12 @@
     $("draw-guesser").disabled = state.actor === null || busy;
 
     $("draw-who").innerHTML = ready
-      ? "第 <em>" + state.group + "</em> 组 · 比划 <em>" + state.actor + "</em> 排 / 猜词 <em>" + state.guesser + "</em> 排"
-      : (!state.group ? "先抽组，再抽 2 名选手"
-        : (state.actor === null ? "已抽第 " + state.group + " 组，接着抽比划者"
-          : (state.guesser === null ? "已抽比划者第 " + state.actor + " 排，接着抽猜词者" : "正在抽取中…")));
-    $("draw-hint").textContent = "剩余 " + availableGroups().length + " 个未出场组 · 组和选手均不重复 · 每轮结束后重抽";
+      ? "第 <em>" + state.group + "</em> 组（学号 " + groupRangeText(state.group) + "）· 比划 <em>" + state.actor + "</em> 号 / 猜词 <em>" + state.guesser + "</em> 号"
+      : (!state.group ? "先抽组，再抽 2 个学号"
+        : (state.actor === null ? "已抽第 " + state.group + " 组（学号 " + groupRangeText(state.group) + "），接着抽比划学号"
+          : (state.guesser === null ? "已抽比划学号 " + state.actor + " 号，接着抽猜词学号" : "正在抽取中…")));
+    $("draw-hint").textContent = "学号 1–" + STUDENT_COUNT + " 分属 7 组 · 已出场 " + Object.keys(state.usedNumbers).length +
+      " 个学号 · 7 轮内学号整体不重复 · 每轮结束后重抽";
     renderUsedBar();
   }
   function clearDrawSelections(){
@@ -846,7 +855,7 @@
   }
   function drawActor(done, fromAll){
     if (drawing.actor || (drawing.all && !fromAll) || state.group === null) { if (done) done(); return; }
-    var pool = availableSeats(state.guesser);
+    var pool = availableNumbers(state.guesser);
     drawing.actor = true;
     state.actor = null;
     $("num-actor").textContent = "?";
@@ -861,7 +870,7 @@
   }
   function drawGuesser(done, fromAll){
     if (drawing.guesser || (drawing.all && !fromAll) || state.actor === null) { if (done) done(); return; }
-    var pool = availableSeats(state.actor);
+    var pool = availableNumbers(state.actor);
     drawing.guesser = true;
     state.guesser = null;
     $("num-guesser").textContent = "?";
@@ -906,7 +915,7 @@
   }
   function updateHUD(){
     $("hud-mascot").textContent = mascotOf(state.group);
-    $("hud-group").innerHTML = "第 <em>" + state.group + "</em> 组 · 比划 <em>" + state.actor + "</em> 排 / 猜词 <em>" + state.guesser + "</em> 排";
+    $("hud-group").innerHTML = "第 <em>" + state.group + "</em> 组 · 比划 <em>" + state.actor + "</em> 号 / 猜词 <em>" + state.guesser + "</em> 号";
     $("hud-round").textContent = "第 " + (state.round + 1) + " / " + TOTAL_ROUNDS + " 轮";
     $("hud-progress").textContent = "第 " + (state.wordIdx + 1) + " / " + state.rounds[state.round].length + " 词";
     $("hud-correct").textContent = "本轮答对 " + state.records.filter(function(r){ return r.round === state.round + 1 && r.ok; }).length + " 词";
@@ -1005,8 +1014,8 @@
     var score = roundScoreNow();
     if (!state.roundCounted){
       state.usedGroups[g] = true;
-      state.usedPeople[g + "-" + state.actor] = true;
-      state.usedPeople[g + "-" + state.guesser] = true;
+      state.usedNumbers[state.actor] = true;
+      state.usedNumbers[state.guesser] = true;
       state.pairByGroup[g] = { actor: state.actor, guesser: state.guesser };
       state.roundScores[g] = score;
       totals[g] += score;
@@ -1017,8 +1026,8 @@
     var list = state.records.filter(function(x){ return x.round === r; });
     var ok = list.filter(function(x){ return x.ok; }).length;
     $("round-title").textContent = "第 " + r + " 轮完成 · 第 " + g + " 组";
-    $("round-meta").innerHTML = "<span>比划：第 " + state.actor + " 排</span><span>猜词：第 " + state.guesser +
-      " 排</span><span>本轮答对 " + ok + " / " + list.length + " 词</span><span>本轮 +" + score + " 分 · 累计 " + totals[g] + " 分</span>";
+    $("round-meta").innerHTML = "<span>比划：" + state.actor + " 号</span><span>猜词：" + state.guesser +
+      " 号</span><span>本轮答对 " + ok + " / " + list.length + " 词</span><span>本轮 +" + score + " 分 · 累计 " + totals[g] + " 分</span>";
     $("round-log").innerHTML = logHTML(list);
     $("btn-next-round").textContent = r < TOTAL_ROUNDS ? "重抽下一组与选手" : "查看各组总得分";
     $("btn-reroll").style.display = r < TOTAL_ROUNDS ? "" : "none";
@@ -1060,7 +1069,7 @@
     data.forEach(function(r, idx){
       var pair = state.pairByGroup[r.group];
       html += '<tr'+(r.group===state.group?' class="now"':'')+'><td>'+(idx+1)+'</td><td>第 '+r.group+' 组</td>';
-      if (showDetail) html += '<td>'+(pair ? ('比划 '+pair.actor+' 排 / 猜词 '+pair.guesser+' 排') : '—')+'</td>'+
+      if (showDetail) html += '<td>'+(pair ? ('比划 '+pair.actor+' 号 / 猜词 '+pair.guesser+' 号') : '—')+'</td>'+
         '<td>'+(state.roundScores[r.group] !== undefined ? state.roundScores[r.group] : 0)+'</td>';
       html += '<td>'+r.total+' 分</td></tr>';
     });
@@ -1073,7 +1082,7 @@
     $("result-title").textContent = "7 轮结束 · 7 个组全部完成";
     $("result-mascots").innerHTML = MASCOTS.map(function(m){ return "<span>" + m + "</span>"; }).join("");
     $("result-score").innerHTML = scoreNow() + "<small>分（本场总分）</small>";
-    $("result-meta").innerHTML = "<span>共 " + state.records.length + " 个词</span><span>答对 " + ok + " 词</span><span>未猜出 " + (state.records.length - ok) + " 词</span><span>7 组各出场 1 次</span>";
+    $("result-meta").innerHTML = "<span>共 " + state.records.length + " 个词</span><span>答对 " + ok + " 词</span><span>未猜出 " + (state.records.length - ok) + " 词</span><span>7 组各出场 1 次</span><span>抽出 " + Object.keys(state.usedNumbers).length + " 个学号 · 不重复</span>";
     $("result-log").innerHTML = logHTML(state.records);
     $("result-board-title").textContent = leaderLine();
     $("result-board").innerHTML = boardHTML(true);
@@ -1083,7 +1092,7 @@
   function backToDraw(){
     state.round = 0;
     state.usedGroups = {};
-    state.usedPeople = {};
+    state.usedNumbers = {};
     state.pairByGroup = {};
     state.roundScores = {};
     state.rounds = buildRounds();
@@ -1098,7 +1107,7 @@
     var lines = ["你比划我猜｜本场总分 " + scoreNow() + " 分（答对 " + ok + " / " + state.records.length + " 词）", "各组总得分："];
     for (var g = 1; g <= GROUP_COUNT; g++){
       var pair = state.pairByGroup[g];
-      lines.push("第 " + g + " 组：" + totals[g] + " 分" + (pair ? ("（比划 " + pair.actor + " 排 / 猜词 " + pair.guesser + " 排）") : ""));
+      lines.push("第 " + g + " 组：" + totals[g] + " 分" + (pair ? ("（学号 " + groupRangeText(g) + " · 比划 " + pair.actor + " 号 / 猜词 " + pair.guesser + " 号）") : ""));
     }
     var txt = lines.join("\n");
     function copied(){
